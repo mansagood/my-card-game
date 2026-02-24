@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base href="./">
+  <title>카드 뒤집기 게임</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #eee;
+      padding: 1rem;
+    }
+    h1 {
+      margin-bottom: 0.25rem;
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+    .info {
+      margin-bottom: 0.5rem;
+      font-size: 0.95rem;
+      opacity: 0.9;
+    }
+    .stats {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+      opacity: 0.95;
+    }
+    .stats span { font-weight: 600; color: #e94560; }
+    #gameCanvas {
+      display: block;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      cursor: pointer;
+      background: #0d2137;
+    }
+    .restart {
+      margin-top: 1rem;
+      padding: 0.6rem 1.2rem;
+      font-size: 1rem;
+      color: #1a1a2e;
+      background: linear-gradient(135deg, #e94560, #ff6b6b);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .restart:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 20px rgba(233, 69, 96, 0.5);
+    }
+    .leaderboard {
+      margin-top: 1.5rem;
+      width: 100%;
+      max-width: 420px;
+      background: rgba(13, 33, 55, 0.8);
+      border-radius: 12px;
+      padding: 1rem;
+      border: 1px solid rgba(61, 106, 153, 0.5);
+    }
+    .leaderboard h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.75rem;
+      opacity: 0.95;
+    }
+    .leaderboard ul {
+      list-style: none;
+    }
+    .leaderboard li {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.35rem 0;
+      font-size: 0.9rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .leaderboard li:last-child { border-bottom: none; }
+    .leaderboard .rank { color: #e94560; font-weight: 600; margin-right: 0.5rem; }
+    .leaderboard .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+    .leaderboard .score { color: #7fdbff; }
+    .leaderboard .empty { color: #666; font-style: italic; }
+    .leaderboard .db-status { font-size: 0.75rem; color: #888; margin-bottom: 0.5rem; }
+    .leaderboard .db-status.connected { color: #5cb85c; }
+    .leaderboard .db-status.disconnected { color: #e94560; }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+    .modal-overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal {
+      background: linear-gradient(145deg, #16213e, #1a1a2e);
+      border: 2px solid #e94560;
+      border-radius: 12px;
+      padding: 1.5rem;
+      max-width: 320px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 0 0 4px rgba(233, 69, 96, 0.3);
+    }
+    .modal h3 { margin-bottom: 0.5rem; font-size: 1.2rem; }
+    .modal p { margin-bottom: 1rem; font-size: 0.9rem; opacity: 0.9; }
+    .modal input {
+      width: 100%;
+      padding: 0.6rem;
+      margin-bottom: 0.5rem;
+      border-radius: 8px;
+      border: 1px solid #3d6a99;
+      background: #0d2137;
+      color: #eee;
+      font-size: 1rem;
+    }
+    .modal .btns {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: flex-end;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255,255,255,0.15);
+      flex-shrink: 0;
+    }
+    .modal button {
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    .modal .btn-skip {
+      background: #444;
+      color: #eee;
+    }
+    .modal .btn-save {
+      background: linear-gradient(135deg, #e94560, #ff6b6b);
+      color: #1a1a2e;
+    }
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #16213e;
+      border: 1px solid #e94560;
+      color: #eee;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: transform 0.3s, opacity 0.3s;
+      z-index: 101;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <h1>카드 뒤집기 <span style="font-size:0.5em;opacity:0.6;">(vibe_27)</span></h1>
+  <p class="info">같은 그림을 찾아 짝을 맞춰 보세요!</p>
+  <div class="stats">
+    <span id="movesDisplay">시도: 0</span>
+    <span id="timeDisplay">시간: 0초</span>
+  </div>
+  <canvas id="gameCanvas" width="420" height="480"></canvas>
+  <button class="restart" id="restartBtn" type="button">다시 하기</button>
+
+  <section class="leaderboard">
+    <h2>🏆 리더보드 (상위 10명)</h2>
+    <p class="db-status" id="dbStatus"></p>
+    <ul id="leaderboardList">
+      <li class="empty">불러오는 중...</li>
+    </ul>
+  </section>
+
+  <div class="modal-overlay" id="nameModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-labelledby="modalTitle" aria-modal="true">
+      <h3 id="modalTitle">🎉 클리어!</h3>
+      <p id="clearMessage">기록을 저장하려면 이름을 입력하세요. (건너뛰면 익명으로 저장됩니다)</p>
+      <input type="text" id="playerName" placeholder="이름 (선택)" maxlength="20" />
+      <div class="btns">
+        <button type="button" class="btn-skip" id="skipNameBtn">건너뛰기</button>
+        <button type="button" class="btn-save" id="saveNameBtn">저장 (Supabase에 기록)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="game.js"></script>
+  <script>
+    (function() {
+      var movesEl = document.getElementById('movesDisplay');
+      var timeEl = document.getElementById('timeDisplay');
+      var leaderboardList = document.getElementById('leaderboardList');
+      var nameModal = document.getElementById('nameModal');
+      var playerNameInput = document.getElementById('playerName');
+      var clearMessage = document.getElementById('clearMessage');
+      var skipBtn = document.getElementById('skipNameBtn');
+      var saveBtn = document.getElementById('saveNameBtn');
+      var toast = document.getElementById('toast');
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(function() { toast.classList.remove('show'); }, 2500);
+      }
+
+      function renderLeaderboard(rows) {
+        if (!rows || rows.length === 0) {
+          leaderboardList.innerHTML = '<li class="empty">아직 기록이 없습니다.</li>';
+          return;
+        }
+        leaderboardList.innerHTML = rows.map(function(r, i) {
+          var name = (r.player_name && r.player_name.trim()) ? r.player_name.trim() : '익명';
+          return '<li><span class="rank">' + (i + 1) + '</span><span class="name">' + escapeHtml(name) + '</span><span class="score">' + r.score + ' (' + r.moves + '회 / ' + r.time_seconds + '초)</span></li>';
+        }).join('');
+      }
+
+      function escapeHtml(s) {
+        var div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      var dbStatusEl = document.getElementById('dbStatus');
+      if (window.CardFlipSupabase && window.CardFlipSupabase.configured) {
+        dbStatusEl.textContent = '데이터베이스: 연결됨';
+        dbStatusEl.className = 'db-status connected';
+        window.CardFlipSupabase.fetchLeaderboard().then(renderLeaderboard).catch(function() {
+          leaderboardList.innerHTML = '<li class="empty">리더보드를 불러올 수 없습니다. config.js를 확인하세요.</li>';
+        });
+      } else {
+        dbStatusEl.textContent = '데이터베이스: 미연결 (config.js에 SUPABASE_URL, SUPABASE_ANON_KEY 설정 필요)';
+        dbStatusEl.className = 'db-status disconnected';
+        leaderboardList.innerHTML = '<li class="empty">config.js에 Supabase URL과 키를 설정하면 리더보드가 표시됩니다.</li>';
+      }
+
+      window.gameApi = {
+        setMoves: function(n) { movesEl.textContent = '시도: ' + n; },
+        setTime: function(sec) { timeEl.textContent = '시간: ' + sec + '초'; },
+        onWin: function(moves, timeSeconds) {
+          var score = moves * 10 + timeSeconds;
+          var payload = { player_name: null, score: score, time_seconds: timeSeconds, moves: moves };
+
+          function doClose() {
+            nameModal.classList.remove('show');
+            nameModal.setAttribute('aria-hidden', 'true');
+          }
+
+          function trySave(name) {
+            if (name !== undefined) payload.player_name = name || null;
+            if (!window.CardFlipSupabase || !window.CardFlipSupabase.insertScore) {
+              clearMessage.textContent = 'Supabase가 설정되지 않았습니다. config.js에 anon public 키(eyJ...로 시작)를 넣고 새로고침하세요.';
+              return;
+            }
+            window.CardFlipSupabase.insertScore(payload).then(function() {
+              clearMessage.textContent = '기록이 DB에 저장되었습니다. 리더보드를 확인하세요!';
+              showToast('기록이 저장되었습니다!');
+              window.CardFlipSupabase.fetchLeaderboard().then(renderLeaderboard);
+            }).catch(function(err) {
+              console.error('Supabase insert error:', err);
+              var msg = (err && (err.message || (err.error && err.error.message))) || String(err);
+              if (msg.indexOf('Failed to fetch') !== -1) {
+                msg = '네트워크 오류: 인터넷 연결, Supabase 프로젝트 일시중지 여부, config.js의 SUPABASE_URL을 확인하세요.';
+              } else if (msg.indexOf('relation') !== -1 && msg.indexOf('does not exist') !== -1) {
+                msg = 'card_flip_scores 테이블이 없습니다. Supabase SQL Editor에서 vibe_27/supabase/migrations/001_card_flip_scores.sql 을 실행하세요.';
+              } else if (msg.indexOf('JWT') !== -1 || msg.indexOf('401') !== -1 || msg.indexOf('invalid') !== -1 || msg.indexOf('PGRST301') !== -1) {
+                msg = 'API 키 오류: Project Settings → API에서 anon public 또는 publishable 키를 확인하세요.';
+              }
+              clearMessage.textContent = '저장 실패: ' + msg;
+              showToast(msg);
+            });
+          }
+
+          clearMessage.textContent = '기록 저장 중...';
+          playerNameInput.value = '';
+          nameModal.setAttribute('aria-hidden', 'false');
+          requestAnimationFrame(function() {
+            nameModal.classList.add('show');
+            trySave(null);
+          });
+
+          skipBtn.onclick = doClose;
+          saveBtn.onclick = function() {
+            var name = playerNameInput.value.trim() || null;
+            if (name && window.CardFlipSupabase && window.CardFlipSupabase.insertScore) {
+              payload.player_name = name;
+              window.CardFlipSupabase.insertScore(payload).then(function() {
+                showToast('이름과 함께 저장되었습니다!');
+                window.CardFlipSupabase.fetchLeaderboard().then(renderLeaderboard);
+                doClose();
+              }).catch(function(err) {
+                showToast('저장 실패: ' + (err && err.message) || '알 수 없음');
+              });
+            } else {
+              doClose();
+            }
+          };
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
